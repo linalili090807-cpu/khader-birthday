@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Al-Khader · 01 / 01</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: #f5ebe6;
+      font-family: Georgia, "Times New Roman", serif;
+    }
+    .stage { position: relative; width: 100%; height: 100%; }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    .scene {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.65s ease;
+    }
+    .scene.active { opacity: 1; }
+
+    .intro-top {
+      position: absolute;
+      top: 13%;
+      color: #7c5c63;
+      font-size: 1rem;
+      letter-spacing: 0.6px;
+    }
+    .intro-name {
+      position: absolute;
+      top: 18%;
+      color: #9e1b52;
+      font-style: italic;
+      font-size: 1.35rem;
+    }
+
+    .banner {
+      position: fixed;
+      inset: 0;
+      background: #c9186b;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+      color: #fff6fa;
+      transform: scaleY(0);
+      transform-origin: center;
+      transition: transform 0.55s cubic-bezier(.22,1,.36,1);
+      z-index: 3;
+    }
+    .banner.show { transform: scaleY(1); }
+    .banner .date-tag {
+      font-family: system-ui, sans-serif;
+      font-size: 0.92rem;
+      letter-spacing: 1.5px;
+      opacity: 0.92;
+      margin-bottom: 8px;
+    }
+    .banner h1 {
+      margin: 0;
+      font-size: clamp(2.3rem, 10.5vw, 3.8rem);
+      line-height: 1.05;
+      font-weight: 700;
+    }
+    .banner .name {
+      margin-top: 12px;
+      font-style: italic;
+      font-size: clamp(1.5rem, 6.5vw, 2.2rem);
+      color: #ffe3ef;
+    }
+    .banner .sub {
+      margin-top: 10px;
+      font-size: 0.98rem;
+      opacity: 0.95;
+    }
+
+    .final-text {
+      position: absolute;
+      left: 20px;
+      bottom: 11%;
+      text-align: right;
+      max-width: 65%;
+      color: #9e1b52;
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity 0.8s ease 0.3s, transform 0.8s ease 0.3s;
+      z-index: 2;
+    }
+    .final-text.show { opacity: 1; transform: translateY(0); }
+    .final-text .script {
+      font-style: italic;
+      font-size: clamp(1.6rem, 7vw, 2.4rem);
+      line-height: 1.15;
+    }
+    .final-text .personal {
+      margin-top: 6px;
+      font-family: system-ui, sans-serif;
+      color: #5b3a42;
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+    .final-text .cap {
+      margin-top: 4px;
+      font-family: system-ui, sans-serif;
+      color: #7c5c63;
+      font-size: 0.86rem;
+    }
+
+    .replay-btn {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      z-index: 10;
+      border: 1px solid rgba(0,0,0,0.12);
+      background: rgba(255,255,255,0.8);
+      backdrop-filter: blur(8px);
+      color: #3b262d;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-family: system-ui, sans-serif;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <canvas id="c"></canvas>
+    <button class="replay-btn" id="replayBtn" type="button">إعادة</button>
+
+    <div class="scene active" id="scene1">
+      <div class="intro-top">01 / 01</div>
+      <div class="intro-name">Al-Khader</div>
+    </div>
+
+    <div class="banner" id="scene2">
+      <div class="date-tag">01 · 01</div>
+      <h1>Happy Birthday</h1>
+      <div class="name">Al-Khader</div>
+      <div class="sub">كل عام وأنت بخير</div>
+    </div>
+
+    <div class="final-text" id="scene3">
+      <div class="script">Happy Birthday</div>
+      <div class="personal">Al-Khader · 01 / 01</div>
+      <div class="cap">بداية سنة هادئة ومليانة أشياء تشبهك</div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
+    const scene1 = document.getElementById('scene1');
+    const scene2 = document.getElementById('scene2');
+    const scene3 = document.getElementById('scene3');
+    const replayBtn = document.getElementById('replayBtn');
+
+    let w, h, dpr;
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = canvas.clientWidth;
+      h = canvas.clientHeight;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    let phase = 1;
+    let startTime = performance.now();
+    let arrow = { x: 0, y: 0, launched: false, hit: false };
+    let treeProgress = 0;
+    let blossoms = [];
+    let petals = [];
+    let timers = [];
+
+    function clearTimers() {
+      timers.forEach(clearTimeout);
+      timers = [];
+    }
+
+    function heartPoint(t, scale) {
+      const x = 16 * Math.pow(Math.sin(t), 3);
+      const y = -(13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t));
+      return { x: x * scale, y: y * scale };
+    }
+
+    function drawHeart(cx, cy, size, color1, color2) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.beginPath();
+      for (let i = 0; i <= 60; i++) {
+        const t = (i / 60) * Math.PI * 2;
+        const p = heartPoint(t, size / 16);
+        if (i === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      }
+      ctx.closePath();
+      const g = ctx.createRadialGradient(-size*0.2, -size*0.25, size*0.08, 0, 0, size);
+      g.addColorStop(0, color1);
+      g.addColorStop(1, color2);
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function initTree() {
+      const cx = w * 0.62, cy = h * 0.42;
+      const scale = Math.min(w, h) * 0.0145;
+      const colors = ['#ff85a1', '#fbb1bd', '#ffd166', '#f4978e', '#ff5d8f'];
+      blossoms = Array.from({ length: 135 }, (_, i) => {
+        const t = (i / 135) * Math.PI * 2 + (Math.random() - 0.5) * 0.25;
+        const r = 0.35 + Math.random() * 0.72;
+        const p = heartPoint(t, scale * 16 * r);
+        return {
+          x: cx + p.x,
+          y: cy + p.y,
+          size: 5 + Math.random() * 7,
+          color: colors[i % colors.length],
+          delay: Math.random() * 0.65
+        };
+      });
+      petals = Array.from({ length: 28 }, () => ({
+        x: cx + (Math.random() - 0.5) * 180,
+        y: cy + (Math.random() - 0.5) * 120,
+        vx: -0.35 - Math.random() * 0.5,
+        vy: 0.6 + Math.random() * 0.9,
+        r: 3 + Math.random() * 4,
+        color: colors[Math.floor(Math.random() * colors.length)]
+      }));
+    }
+
+    function resetShow() {
+      clearTimers();
+      phase = 1;
+      startTime = performance.now();
+      arrow = { x: w * 0.5, y: h * 0.76, launched: false, hit: false };
+      treeProgress = 0;
+      scene2.classList.remove('show');
+      scene3.classList.remove('show');
+      scene1.classList.add('active');
+
+      // إطلاق تلقائي بعد 1.1 ثانية
+      timers.push(setTimeout(() => {
+        if (phase === 1) arrow.launched = true;
+      }, 1100));
+    }
+
+    function goPhase2() {
+      if (phase !== 1) return;
+      phase = 2;
+      scene1.classList.remove('active');
+      scene2.classList.add('show');
+      timers.push(setTimeout(() => {
+        scene2.classList.remove('show');
+        phase = 3;
+        initTree();
+        scene3.classList.add('show');
+      }, 2200));
+    }
+
+    replayBtn.addEventListener('click', resetShow);
+
+    function drawTree() {
+      const baseX = w * 0.62, baseY = h * 0.84;
+      const topY = h * 0.53;
+      treeProgress = Math.min(1, treeProgress + 0.016);
+
+      ctx.strokeStyle = '#5c3a3a';
+      ctx.lineCap = 'round';
+      ctx.lineWidth = Math.max(8, w * 0.025);
+      ctx.beginPath();
+      ctx.moveTo(baseX, baseY);
+      ctx.quadraticCurveTo(baseX - 10, (baseY + topY) / 2, baseX, baseY - (baseY - topY) * treeProgress);
+      ctx.stroke();
+
+      if (treeProgress > 0.45) {
+        const bp = (treeProgress - 0.45) / 0.55;
+        ctx.lineWidth = Math.max(4, w * 0.012);
+        [[-75, -65], [75, -65], [-45, -95], [45, -95]].forEach(([dx, dy]) => {
+          ctx.beginPath();
+          ctx.moveTo(baseX, topY + 25);
+          ctx.lineTo(baseX + dx * bp, topY + 25 + dy * bp);
+          ctx.stroke();
+        });
+      }
+
+      if (treeProgress > 0.55) {
+        const p = (treeProgress - 0.55) / 0.45;
+        blossoms.forEach((b) => {
+          const local = Math.max(0, Math.min(1, (p - b.delay) / 0.35));
+          if (local <= 0) return;
+          drawHeart(b.x, b.y, b.size * local, '#ffe5ec', b.color);
+        });
+      }
+
+      petals.forEach((pt) => {
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        if (pt.y > h + 20) {
+          pt.y = h * 0.32;
+          pt.x = w * 0.62 + (Math.random() - 0.5) * 140;
+        }
+        drawHeart(pt.x, pt.y, pt.r, '#fff0f5', pt.color);
+      });
+    }
+
+    function loop(now) {
+      ctx.clearRect(0, 0, w, h);
+
+      if (phase === 1) {
+        const elapsed = (now - startTime) / 1000;
+        const pulse = 1 + Math.sin(elapsed * 5) * 0.04;
+        const heartY = h * 0.39;
+        drawHeart(w * 0.5, heartY, Math.min(w, h) * 0.24 * pulse, '#ffd6e5', '#e85d9a');
+
+        const pull = !arrow.launched ? Math.sin(Math.min(1, elapsed / 1.1) * Math.PI) * 26 : 0;
+        const bowY = h * 0.74 + pull * 0.35;
+
+        ctx.strokeStyle = '#6b4238';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(w * 0.5, bowY + 35, 65, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.stroke();
+
+        if (!arrow.launched) {
+          arrow.x = w * 0.5;
+          arrow.y = bowY + 25;
+        } else {
+          arrow.y -= 15;
+          if (arrow.y <= heartY + 12 && !arrow.hit) {
+            arrow.hit = true;
+            timers.push(setTimeout(goPhase2, 220));
+          }
+        }
+
+        ctx.strokeStyle = '#8b2635';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(arrow.x, arrow.y + 40);
+        ctx.lineTo(arrow.x, arrow.y);
+        ctx.stroke();
+      } else if (phase === 3) {
+        drawTree();
+      }
+
+      requestAnimationFrame(loop);
+    }
+
+    resetShow();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
